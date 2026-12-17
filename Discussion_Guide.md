@@ -16,6 +16,17 @@ A truncated target still ends in `<eos>`, so the model would learn to stop in th
 **Why are BLEU references decoded from the token ids instead of using the raw text?**
 Hypotheses and references then pass through the same tokenizer normalization and detokenization. BLEU only measures translation quality, not formatting differences.
 
+**Why not just `tokenizer.decode`?**
+The provided `tokenizer.json` has no decoder, so `decode` returns the raw pieces with the Metaspace marker: `'▁i ▁m ▁not ▁mis er able ▁.'`. BLEU on that would count subword pieces, not words. `detokenize` joins the pieces and turns `▁` back into spaces. The notebook checks that this gives back all 486 raw test references exactly.
+
+**Why normalize the input in `translate`?**
+The dataset is lowercase, without accents or apostrophes, with spaces around `. ! ?` (`je ne suis pas aux pieces .`). The tokenizer has no normalizer, so `Je`, `é`, `à`, `'` would all become `<unk>`. `normalize_french` lowercases, strips accents (NFKD), turns any other character into a space and splits off punctuation. The test data is already in this form, so BLEU is unaffected.
+
+**What can the model translate?**
+Only sentences like the training data: short *I am / you are / he is / we are …* sentences. A question like *Où est la gare ?* is out of domain. For the live test, use sentences such as *Je suis fatigué.*, *Elle est plus grande que moi.*, *Il n'est pas là.*
+
+**About the `@@` in some training sentences:** about 13.6% of the French training sentences contain leftover subword-nmt markers (`fr@@ u@@ it@@ s`). Validation and test have none. The provided tokenizer even has these pieces in its vocabulary, so we kept the provided data unchanged. Cleaning it (`"@@ " → ""`) would be a reasonable improvement.
+
 **What is teacher forcing?**
 During training the decoder input is the *true* previous token (`tgt[:, :-1]`), and the label is the next token (`tgt[:, 1:]`). All positions are trained in parallel (Transformer) or without feeding back the model's own errors (LSTM).
 
